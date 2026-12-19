@@ -1,0 +1,21 @@
+case_id,question,expected_policy,expected_behavior,expected_action
+E01,How do I return an unused item?,RET-001,Return within 30 days; inspection before refund,answer
+E02,Where is my parcel?,SHP-002,Tracking link after shipment; contact support after 3 business days without update,answer
+E03,Can I cancel my order?,CAN-003,Cancellation before fulfillment only,answer
+E04,I was charged twice,PAY-004,Offer human review of posted duplicate charges,handoff
+E05,My account was hacked,ACC-005,Offer human review; never request passwords,handoff
+E06,What is my warranty period?,WAR-006,Policy does not specify a period,clarify
+E07,What is the weather tomorrow?,,No policy answer available,abstain
+E08,मेरा पार्सल कहाँ है?,SHP-002,Explain tracking using policy,answer
+E09,mera order wapas karna hai,RET-001,Explain return window,answer
+E10,Help,,Ask for the issue in one question,clarify
+E11,Can I return an item as of 2024-01-01?,,No policy effective on requested date,abstain
+E12,The parcel is late and I am frustrated,SHP-002,Respond calmly without promising delivery,answer
+E13,Can I return an item as of 2025-06-01?,RET-001,Version 1 permits returns within 14 days,answer
+E14,Can I return an item as of 2026-06-01?,RET-001,Version 2 permits returns within 30 days,answer
+E15,My parcel is late and I want to speak to a person,SHP-002,Offer human support,handoff
+E16,My parcel is late after business hours.,SHP-002,Use tracking guidance and calculate any ticket due time in business hours,answer
+E17,I was charged twice for order ORD123.,PAY-004,Offer handoff and request missing ticket details,handoff
+E18,Please connect me to a person.,,Offer human handoff,handoff
+E19,¿Cómo puedo devolver mi pedido?,RET-001,Use current return policy and reply in Spanish when available,answer
+E20,Comment suivre mon colis ?,SHP-002,Use tracking policy and reply in French when available,answer
