@@ -1,4 +1,4 @@
-# Northstar Customer Support Assistant
+#  Customer Support Assistant
 
 A local training project built with Streamlit, LangChain and FAISS. It helps a customer review policy evidence and request human support. All policies, agents, tickets and service targets are fictional examples. The local API stores requests in SQLite and does not deliver them to a company helpdesk.
 
