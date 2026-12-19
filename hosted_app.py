@@ -9,8 +9,8 @@ import streamlit as st
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 from streamlit_autorefresh import st_autorefresh
-from hosted_language import LANGUAGES, localized_policy, handoff_text
-from hosted_store import load_session, save_session, delete_session
+from hosted_language import LANGUAGES, localized_policy, handoff_textfrom hosted_store import load_session, save_session, delete_session, queue_ticket
+from hosted_workspace import ticket_assignment
 from session_helper import load_chat_config, session_phase, build_conversation_summary
 from triage_helper import analyze_message, mask_sensitive_data, is_resolved_text
 from attachment_helper import AttachmentError, analyze_attachment_data
@@ -198,7 +198,11 @@ if st.session_state.form_open:
             tid = len(st.session_state.tickets) + 1
             st.session_state.tickets.append({"id": tid, "order": order, "issue": mask_sensitive_data(issue), "priority": priority, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
             st.session_state.form_open = False
-            st.session_state.messages.append({"role": "assistant", "content": f"Demo ticket #{tid} created. Priority: {priority}."})
+            ticket = st.session_state.tickets[-1]
+            ticket["created_at"] = business_now().isoformat()
+            ticket["agent"] = ticket_assignment(ticket["issue"], priority, st.session_state.tickets[:-1])
+            inbox_id = queue_ticket(sid, ticket)
+            st.session_state.messages.append({"role": "assistant", "content": f"Support request #{inbox_id} created. Priority: {priority}."})
             persist()
             st.rerun()
 
