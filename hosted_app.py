@@ -213,3 +213,18 @@ for ticket in st.session_state.tickets:
         ticket["agent"] = ticket_assignment(ticket["issue"], ticket["priority"], st.session_state.tickets)
         ticket["created_at"] = business_now().isoformat()
 # Support workspace is available on a separate page.
+
+# Customer ticket history for this session.
+with st.sidebar:
+    with st.expander("Recent tickets"):
+        if not st.session_state.tickets:
+            st.caption("No support requests in this chat yet.")
+        else:
+            from hosted_store import inbox_tickets
+            summaries = {item["id"]: item for item in inbox_tickets()}
+            for ticket in reversed(st.session_state.tickets):
+                inbox_id = queue_ticket(sid, ticket)
+                current = summaries.get(inbox_id, ticket)
+                st.markdown(f"**#{inbox_id} · {current.get('priority', 'Normal')} · {current.get('status', 'Open')}**")
+                st.caption(f"Due: {current.get('due') or 'Not calculated'}")
+                st.write(ticket.get("issue", ""))
