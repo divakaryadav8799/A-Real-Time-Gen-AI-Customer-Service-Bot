@@ -55,21 +55,8 @@ with st.sidebar:
                 st.session_state[key] = value.copy() if isinstance(value, (list, dict)) else value
         persist()
         st.rerun()
-    with st.expander("Recent demo tickets"):
-        if not st.session_state.tickets:
-            st.caption("No tickets in this session.")
-        for ticket in reversed(st.session_state.tickets):
-            st.write(f"#{ticket['id']} · {ticket['priority']} · {ticket['status']}")
-            st.caption(f"Order: {ticket['order']} · Due: {ticket['due']}")
-            st.write(ticket["issue"])
-            if ticket.get("preview"):
-                st.image(ticket["preview"], caption="Attachment preview")
-            if ticket.get("ocr"):
-                st.text(ticket["ocr"])
-    if st.button("Clear demo tickets"):
-        st.session_state.tickets = []
-        persist()
-        st.rerun()
+
+
 if st.session_state.get("resume_notice"):
     st.info("Conversation resumed. " + st.session_state.pop("resume_notice"))
 if st.session_state.negative_since and not st.session_state.timeout_offered:
@@ -208,7 +195,7 @@ if st.session_state.form_open:
             persist()
             st.rerun()
 
-from hosted_workspace import render_workspace, ticket_assignment
+from hosted_workspace import ticket_assignment
 for ticket in st.session_state.tickets:
     if "agent" not in ticket:
         ticket["agent"] = ticket_assignment(ticket["issue"], ticket["priority"], st.session_state.tickets)
