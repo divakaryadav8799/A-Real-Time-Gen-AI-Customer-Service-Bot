@@ -1,0 +1,15 @@
+streamlit
+streamlit-autorefresh
+langchain
+langchain-community
+langchain-core>=1.2.22
+langchain-huggingface
+faiss-cpu
+sentence-transformers
+langchain-ollama
+pymupdf
+pillow>=13.0.0
+pytesseract
+fastapi>=0.115,<1.0
+uvicorn>=0.30,<1.0
+tzdata

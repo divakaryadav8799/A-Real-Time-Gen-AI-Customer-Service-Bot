@@ -1,0 +1,42 @@
+{
+  "severity": {
+    "low": 0,
+    "moderate": 1,
+    "high": 3,
+    "critical": 5
+  },
+  "urgency": {
+    "low": 0,
+    "normal": 1,
+    "high": 2
+  },
+  "impact": {
+    "single": 0,
+    "multiple": 2,
+    "widespread": 4
+  },
+  "waiting_minutes": [
+    {
+      "min": 15,
+      "points": 1
+    },
+    {
+      "min": 60,
+      "points": 2
+    }
+  ],
+  "thresholds": {
+    "Urgent": 7,
+    "High": 4,
+    "Normal": 2,
+    "Low": 0
+  },
+  "sentiment": {
+    "positive": 0,
+    "neutral": 0,
+    "negative": 1,
+    "frustrated": 2,
+    "sarcastic": 2,
+    "urgent": 3
+  }
+}

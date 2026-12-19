@@ -1,0 +1,40 @@
+[
+  {
+    "name": "Asha Demo",
+    "skills": [
+      "general",
+      "orders",
+      "delivery",
+      "returns",
+      "warranty"
+    ],
+    "available": true,
+    "on_call": false
+  },
+  {
+    "name": "Ravi Demo",
+    "skills": [
+      "payments",
+      "general"
+    ],
+    "available": true,
+    "on_call": false
+  },
+  {
+    "name": "Neha Demo",
+    "skills": [
+      "account_access",
+      "general"
+    ],
+    "available": true,
+    "on_call": false
+  },
+  {
+    "name": "On-call Demo",
+    "skills": [
+      "all"
+    ],
+    "available": true,
+    "on_call": true
+  }
+]

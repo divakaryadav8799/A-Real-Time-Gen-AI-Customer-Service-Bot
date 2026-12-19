@@ -1,0 +1,12 @@
+{
+  "inactivity_minutes": 30,
+  "resume_hours": 24,
+  "language_confidence_threshold": 0.5,
+  "intent_confidence_threshold": 0.5,
+  "supported_languages": [
+    "English",
+    "Hindi",
+    "Spanish",
+    "French"
+  ]
+}

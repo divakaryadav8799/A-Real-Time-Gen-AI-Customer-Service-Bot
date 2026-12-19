@@ -1,0 +1,19 @@
+{
+  "business_start_hour": 9,
+  "business_end_hour": 17,
+  "holidays": [],
+  "timezone": "Asia/Kolkata",
+  "weekdays": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "sla_hours": {
+    "Urgent": 2,
+    "High": 8,
+    "Normal": 24,
+    "Low": 40
+  }
+}

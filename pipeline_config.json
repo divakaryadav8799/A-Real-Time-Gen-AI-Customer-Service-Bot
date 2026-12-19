@@ -1,0 +1,17 @@
+{
+  "timezone": "Asia/Kolkata",
+  "candidate_file": "data/incoming_policies.csv",
+  "scheduled_time": "02:00",
+  "maintenance_start": "02:00",
+  "maintenance_end": "03:00",
+  "retry_minutes": [15, 30, 60],
+  "poll_seconds": 60,
+  "quality_cases": [
+    {"question": "return unused items refunds", "policy_id": "RET-001", "fact": "delivery"},
+    {"question": "delivery tracking shipment", "policy_id": "SHP-002", "fact": "tracking"},
+    {"question": "cancel order fulfillment", "policy_id": "CAN-003", "fact": "fulfillment"},
+    {"question": "duplicate payment charged twice", "policy_id": "PAY-004", "fact": "charges"},
+    {"question": "account login password", "policy_id": "ACC-005", "fact": "password"},
+    {"question": "warranty eligibility product", "policy_id": "WAR-006", "fact": "warranty"}
+  ]
+}
