@@ -1,3 +1,5 @@
 [server]
 maxUploadSize = 10
 address = "127.0.0.1"
+[client]
+showSidebarNavigation = false
