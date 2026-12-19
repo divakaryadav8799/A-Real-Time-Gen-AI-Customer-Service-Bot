@@ -1,4 +1,11 @@
 import streamlit as st
+if st.query_params.get("view") == "workspace":
+    import runpy
+    from pathlib import Path
+    runpy.run_path(str(Path(__file__).parent / "pages" / "support_workspace.py"), run_name="__main__")
+    st.stop()
+
+import streamlit as st
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 from streamlit_autorefresh import st_autorefresh
