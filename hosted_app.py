@@ -51,14 +51,14 @@ for index, message in enumerate(st.session_state.messages):
                         st.rerun()
             if index in st.session_state.feedback:
                 st.caption("Thanks for your feedback.")
+st.subheader("Common questions")
+st.caption("Select a question to send it directly to the chat.")
+columns = st.columns(2)
 selected = None
-if not st.session_state.messages:
-    st.subheader("Common questions")
-    columns = st.columns(2)
-    for index, item in enumerate(QUESTIONS):
-        with columns[index % 2]:
-            if st.button(item, key=f"question_{index}", use_container_width=True):
-                selected = item
+for index, item in enumerate(QUESTIONS):
+    with columns[index % 2]:
+        if st.button(item, key=f"question_{index}", use_container_width=True):
+            selected = item
 typed = st.chat_input("Ask about returns, delivery, payments, or your account")
 question = typed or selected
 if question:
@@ -126,9 +126,9 @@ if st.session_state.form_open:
                 try:
                     with st.spinner("Reading attachment…"):
                         analysis = analyze_attachment_data(upload.name, upload.getvalue(), f"{issue} {order} {product} {evidence}")
-                    if analysis["status"] != "ok":
-                        st.error(analysis.get("message") or "Please upload a clearer file.")
-                        st.stop()
+                        if analysis["status"] != "ok":
+                            st.error(analysis.get("message") or "Please upload a clearer file.")
+                            st.stop()
                 except AttachmentError as error:
                     st.error(str(error))
                     st.stop()
@@ -136,7 +136,7 @@ if st.session_state.form_open:
             priority, points, _ = calculate_priority(severity, urgency, impact, waiting, sentiment)
             due = calculate_due_time(priority, business_now())
             ticket_id = len(st.session_state.tickets) + 1
-            st.session_state.tickets.append({"id": ticket_id, "order": order, "issue": mask_sensitive_data(issue), "priority": priority, "score": points, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
+            st.session_state.tickets.append({"id": ticket_id, "name": name, "contact": contact, "order": order, "product": product, "issue": mask_sensitive_data(issue), "evidence": mask_sensitive_data(evidence), "priority": priority, "score": points, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
             st.session_state.form_open = False
             st.session_state.handoff_issue = ""
             st.session_state.messages.append({"role": "assistant", "content": f"Demo ticket #{ticket_id} created. Priority: {priority}."})
