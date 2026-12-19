@@ -1,16 +1,16 @@
-"""Hosted demo session and request queue storage."""
+"""Session and request queue storage for the hosted demonstration."""
 import base64
 import json
 import sqlite3
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
-STORE = Path(__file__).resolve().parent / "data" / "hosted_sessions.sqlite3"
+STORE = Path(tempfile.gettempdir()) / "customer_support_hosted.sqlite3"
 
 
 def _connection():
-    STORE.parent.mkdir(parents=True, exist_ok=True)
-    connection = sqlite3.connect(STORE)
+    connection = sqlite3.connect(STORE, timeout=15)
     connection.execute("CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, updated TEXT, content TEXT)")
     connection.execute("CREATE TABLE IF NOT EXISTS inbox (id INTEGER PRIMARY KEY AUTOINCREMENT, source_key TEXT UNIQUE NOT NULL, content TEXT NOT NULL)")
     return connection
