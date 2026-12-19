@@ -9,7 +9,8 @@ import streamlit as st
 from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 from streamlit_autorefresh import st_autorefresh
-from hosted_language import LANGUAGES, localized_policy, handoff_textfrom hosted_store import load_session, save_session, delete_session, queue_ticket
+from hosted_language import LANGUAGES, localized_policy, handoff_text
+from hosted_store import load_session, save_session, delete_session, queue_ticket
 from hosted_workspace import ticket_assignment
 from session_helper import load_chat_config, session_phase, build_conversation_summary
 from triage_helper import analyze_message, mask_sensitive_data, is_resolved_text
