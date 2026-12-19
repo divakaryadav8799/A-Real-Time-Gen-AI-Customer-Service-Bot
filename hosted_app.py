@@ -10,8 +10,9 @@ from triage_helper import analyze_message, mask_sensitive_data
 st.set_page_config(page_title="Customer Support Assistant", page_icon="💬")
 st.title("Customer Support Assistant")
 st.caption("Training demonstration · Use fictional information only.")
+SUPPORT_PHONE = "1245120000"
 QUESTIONS = ["How do I return my order?", "How can I track my order?", "Where is my parcel?", "How can I contact the support team?", "What is the exchange policy for my order?", "How long does a refund take?", "Can I cancel my order?", "I was charged twice", "How do I reset my password?", "What is my warranty period?"]
-defaults = {"messages": [], "tickets": [], "handoff_issue": "", "form_open": False, "unresolved": 0, "negative_since": None, "feedback": {}}
+defaults = {"messages": [], "tickets": [], "handoff_issue": "", "form_open": False, "unresolved": 0, "negative_since": None, "feedback": {}, "handoff_version": 0}
 for key, value in defaults.items():
     if key not in st.session_state:
         st.session_state[key] = value
@@ -43,6 +44,14 @@ for index, message in enumerate(st.session_state.messages):
             with st.expander(f"Policy {source.get('policy_id', '')}"):
                 st.write(source.get("policy_text", ""))
         if message["role"] == "assistant":
+            if message.get("contact_number"):
+                st.link_button(f"📞 Call support: {message['contact_number']}", f"tel:{message['contact_number']}")
+            if message.get("offer_handoff"):
+                if st.button("Request human support", key=f"handoff_{index}"):
+                    st.session_state.handoff_issue = message.get("issue", "")
+                    st.session_state.handoff_version += 1
+                    st.session_state.form_open = True
+                    st.rerun()
             left, right = st.columns(2)
             for column, label in ((left, "Helpful"), (right, "Not helpful")):
                 with column:
@@ -72,8 +81,8 @@ if question:
     handoff = triage.get("needs_human", False) or st.session_state.unresolved >= 5 or timed_out
     sources = []
     if handoff:
-        reply = "This issue needs human review. Select Request human support to prepare a support request."
-        st.session_state.handoff_issue = question
+        reason = triage.get("reason") or ("Repeated unresolved messages" if st.session_state.unresolved >= 5 else "Complaint unresolved for 15 minutes")
+        reply = f"A human support agent should review this issue. Reason: {reason}. Call {SUPPORT_PHONE}, or select Request human support to prepare a ticket."
     else:
         try:
             with st.spinner("Finding relevant policies…"):
@@ -81,7 +90,7 @@ if question:
                 reply = generate_answer(question, sources, response_language=triage.get("language", "English"))
         except Exception:
             reply = "The policy service could not complete this request. Please try again."
-    st.session_state.messages.extend([{"role": "user", "content": question}, {"role": "assistant", "content": reply, "sources": sources}])
+    st.session_state.messages.extend([{"role": "user", "content": question}, {"role": "assistant", "content": reply, "sources": sources, "contact_number": SUPPORT_PHONE if handoff else None, "offer_handoff": handoff, "issue": question if handoff else ""}])
     st.rerun()
 if st.session_state.messages:
     st.caption(f"Unresolved chat messages: {st.session_state.unresolved}")
@@ -92,15 +101,14 @@ if st.session_state.messages:
             st.session_state.negative_since = None
             st.session_state.handoff_issue = ""
             st.session_state.form_open = False
+            for message in st.session_state.messages:
+                message["offer_handoff"] = False
             st.rerun()
     with right:
         if st.button("My issue is not resolved yet", use_container_width=True):
-            st.session_state.handoff_issue = next((m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user"), "")
+            issue = next((m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user"), "")
+            st.session_state.messages.append({"role": "assistant", "content": f"Call support at {SUPPORT_PHONE}, or request human support.", "contact_number": SUPPORT_PHONE, "offer_handoff": True, "issue": issue})
             st.rerun()
-    if st.button("Request human support"):
-        st.session_state.handoff_issue = st.session_state.handoff_issue or next((m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user"), "Support request")
-        st.session_state.form_open = True
-        st.rerun()
 if st.session_state.form_open:
     st.subheader("Request human support")
     st.caption("Use fictional details. Attachments and tickets stay in this session.")
