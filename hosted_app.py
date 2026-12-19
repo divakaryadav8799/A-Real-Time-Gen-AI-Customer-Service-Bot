@@ -213,4 +213,4 @@ for ticket in st.session_state.tickets:
     if "agent" not in ticket:
         ticket["agent"] = ticket_assignment(ticket["issue"], ticket["priority"], st.session_state.tickets)
         ticket["created_at"] = business_now().isoformat()
-render_workspace(persist)
+# Support workspace is available on a separate page.
