@@ -1,4 +1,4 @@
-"""Public demonstration of the customer support assistant."""
+"""Public customer support demonstration with session-only tickets."""
 import streamlit as st
 from langchain_helper import contextualize_question, generate_answer, search_policies
 from triage_helper import analyze_message
@@ -8,23 +8,21 @@ st.title("Customer Support Assistant")
 st.caption("Public demonstration · Sample policies only. Please do not enter personal information.")
 
 COMMON_QUESTIONS = [
-    "How do I return my order?",
-    "How can I track my order?",
-    "Where is my parcel?",
-    "How can I contact the support team?",
-    "What is the exchange policy for my order?",
-    "How long does a refund take?",
-    "Can I cancel my order?",
-    "I was charged twice",
-    "How do I reset my password?",
-    "What is my warranty period?",
+    "How do I return my order?", "How can I track my order?", "Where is my parcel?",
+    "How can I contact the support team?", "What is the exchange policy for my order?",
+    "How long does a refund take?", "Can I cancel my order?", "I was charged twice",
+    "How do I reset my password?", "What is my warranty period?",
 ]
 
-if "demo_messages" not in st.session_state:
-    st.session_state.demo_messages = []
+for key, default in {"demo_messages": [], "demo_tickets": [], "handoff_issue": "", "show_handoff": False}.items():
+    if key not in st.session_state:
+        st.session_state[key] = default
 
 if st.button("Clear chat"):
     st.session_state.demo_messages = []
+    st.session_state.show_handoff = False
+    st.session_state.handoff_issue = ""
+    st.session_state.pop("ticket_confirmation", None)
     st.rerun()
 
 for message in st.session_state.demo_messages:
@@ -54,7 +52,8 @@ if question:
         try:
             triage = analyze_message(question)
             if triage.get("needs_human"):
-                reply = "This issue needs review by a human support agent. This public demo cannot create a ticket."
+                reply = "This issue needs human review. Select Request human support to prepare a demo ticket."
+                st.session_state.handoff_issue = question
                 sources = []
             else:
                 retrieval_question = contextualize_question(question, previous)
@@ -70,3 +69,35 @@ if question:
             sources = []
             st.warning(reply)
     st.session_state.demo_messages.append({"role": "assistant", "content": reply, "sources": sources})
+
+if st.session_state.handoff_issue:
+    if st.button("Request human support"):
+        st.session_state.show_handoff = True
+
+if st.session_state.show_handoff:
+    st.subheader("Support request")
+    st.caption("Use fictional details only. Demo tickets remain in this browser session.")
+    with st.form("support_request"):
+        name = st.text_input("Customer name")
+        order = st.text_input("Order ID", placeholder="e.g. ORD123")
+        product = st.text_input("Product", placeholder="e.g. Sample item")
+        issue = st.text_area("Issue summary", value=st.session_state.handoff_issue)
+        submitted = st.form_submit_button("Send support request")
+    if submitted:
+        if not all(value.strip() for value in (name, order, product, issue)):
+            st.error("Please complete all fields.")
+        else:
+            ticket_id = len(st.session_state.demo_tickets) + 1
+            st.session_state.demo_tickets.append({"id": ticket_id, "name": name.strip(), "order": order.strip(), "product": product.strip(), "issue": issue.strip(), "status": "Open"})
+            st.session_state.show_handoff = False
+            st.session_state.handoff_issue = ""
+            st.session_state.ticket_confirmation = ticket_id
+            st.rerun()
+
+if "ticket_confirmation" in st.session_state:
+    st.success(f"Demo ticket #{st.session_state.ticket_confirmation} created for this session.")
+if st.session_state.demo_tickets:
+    with st.expander("Recent demo tickets"):
+        for ticket in reversed(st.session_state.demo_tickets):
+            st.write(f"#{ticket['id']} · {ticket['status']} · {ticket['order']}")
+            st.write(ticket["issue"])
