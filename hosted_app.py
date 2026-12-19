@@ -1,27 +1,59 @@
-"""Customer-facing support demonstration on Streamlit Cloud."""
-from datetime import datetime, timedelta
 import streamlit as st
+from datetime import datetime, timedelta
+from uuid import UUID, uuid4
+from streamlit_autorefresh import st_autorefresh
+from hosted_language import LANGUAGES, localized_policy, handoff_text
+from hosted_store import load_session, save_session, delete_session
+from session_helper import load_chat_config, session_phase, build_conversation_summary
+from triage_helper import analyze_message, mask_sensitive_data, is_resolved_text
 from attachment_helper import AttachmentError, analyze_attachment_data
 from langchain_helper import contextualize_question, generate_answer, search_policies
 from priority_helper import calculate_priority
 from sla_helper import calculate_due_time, business_now
-from triage_helper import analyze_message, mask_sensitive_data
 
 st.set_page_config(page_title="Customer Support Assistant", page_icon="💬")
 st.title("Customer Support Assistant")
 st.caption("Training demonstration · Use fictional information only.")
-SUPPORT_PHONE = "1245120000"
+PHONE = "1245120000"
 QUESTIONS = ["How do I return my order?", "How can I track my order?", "Where is my parcel?", "How can I contact the support team?", "What is the exchange policy for my order?", "How long does a refund take?", "Can I cancel my order?", "I was charged twice", "How do I reset my password?", "What is my warranty period?"]
-defaults = {"messages": [], "tickets": [], "handoff_issue": "", "form_open": False, "unresolved": 0, "negative_since": None, "feedback": {}, "handoff_version": 0}
-for key, value in defaults.items():
-    if key not in st.session_state:
-        st.session_state[key] = value
+defaults = {"messages": [], "tickets": [], "handoff_issue": "", "form_open": False, "unresolved": 0, "negative_since": None, "feedback": {}, "last_language": "English", "timeout_offered": False}
+config = load_chat_config()
+sid = st.query_params.get("session")
+try:
+    sid = str(UUID(sid)) if sid else None
+except (ValueError, TypeError):
+    sid = None
+if not sid:
+    sid = str(uuid4())
+    st.query_params["session"] = sid
+if st.session_state.get("loaded_session_id") != sid:
+    for key, value in defaults.items():
+        st.session_state[key] = value.copy() if isinstance(value, (list, dict)) else value
+    saved = load_session(sid, config["resume_hours"])
+    if saved:
+        updated, content = saved
+        for key in defaults:
+            if key in content:
+                st.session_state[key] = content[key]
+        if session_phase(updated, datetime.now(), config) == "resume":
+            st.session_state.resume_notice = content.get("summary", "")
+    st.session_state.loaded_session_id = sid
+
+def persist():
+    content = {key: st.session_state[key] for key in defaults}
+    content["summary"] = build_conversation_summary(st.session_state.messages)
+    save_session(sid, content, datetime.now())
+
 with st.sidebar:
     st.subheader("Project overview")
+    selected_language = st.selectbox("Reply language", LANGUAGES, key="hosted_reply_language")
     if st.button("Clear chat"):
+        delete_session(sid)
         for key in defaults:
             if key != "tickets":
-                st.session_state[key] = defaults[key].copy() if isinstance(defaults[key], (list, dict)) else defaults[key]
+                value = defaults[key]
+                st.session_state[key] = value.copy() if isinstance(value, (list, dict)) else value
+        persist()
         st.rerun()
     with st.expander("Recent demo tickets"):
         if not st.session_state.tickets:
@@ -36,7 +68,18 @@ with st.sidebar:
                 st.text(ticket["ocr"])
     if st.button("Clear demo tickets"):
         st.session_state.tickets = []
+        persist()
         st.rerun()
+if st.session_state.get("resume_notice"):
+    st.info("Conversation resumed. " + st.session_state.pop("resume_notice"))
+if st.session_state.negative_since and not st.session_state.timeout_offered:
+    if datetime.now() - datetime.fromisoformat(st.session_state.negative_since) >= timedelta(minutes=15):
+        st.session_state.timeout_offered = True
+        issue = next((m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user"), "")
+        st.session_state.messages.append({"role": "assistant", "content": "Your complaint has remained unresolved for 15 minutes. Call support or request human support.", "contact_number": PHONE, "offer_handoff": True, "issue": issue})
+        persist()
+    elif not st.session_state.form_open:
+        st_autorefresh(interval=60000, key="negative_timer")
 for index, message in enumerate(st.session_state.messages):
     with st.chat_message(message["role"]):
         st.write(message["content"])
@@ -45,52 +88,66 @@ for index, message in enumerate(st.session_state.messages):
                 st.write(source.get("policy_text", ""))
         if message["role"] == "assistant":
             if message.get("contact_number"):
-                st.link_button(f"📞 Call support: {message['contact_number']}", f"tel:{message['contact_number']}")
+                st.link_button(f"📞 Call support: {PHONE}", f"tel:{PHONE}")
             if message.get("offer_handoff"):
                 if st.button("Request human support", key=f"handoff_{index}"):
                     st.session_state.handoff_issue = message.get("issue", "")
-                    st.session_state.handoff_version += 1
                     st.session_state.form_open = True
                     st.rerun()
             left, right = st.columns(2)
-            for column, label in ((left, "Helpful"), (right, "Not helpful")):
-                with column:
+            for col, label in ((left, "Helpful"), (right, "Not helpful")):
+                with col:
                     if st.button(label, key=f"feedback_{index}_{label}"):
-                        st.session_state.feedback[index] = label
+                        st.session_state.feedback[str(index)] = label
+                        persist()
                         st.rerun()
-            if index in st.session_state.feedback:
+            if str(index) in st.session_state.feedback:
                 st.caption("Thanks for your feedback.")
 st.subheader("Common questions")
-st.caption("Select a question to send it directly to the chat.")
+st.caption("Select a question to send it to the chat.")
 columns = st.columns(2)
 selected = None
 for index, item in enumerate(QUESTIONS):
     with columns[index % 2]:
         if st.button(item, key=f"question_{index}", use_container_width=True):
             selected = item
-typed = st.chat_input("Ask about returns, delivery, payments, or your account")
-question = typed or selected
+question = st.chat_input("Ask about returns, delivery, payments, or your account") or selected
 if question:
     previous = [m["content"] for m in st.session_state.messages if m["role"] == "user"][-10:]
     triage = analyze_message(question, st.session_state.messages)
-    st.session_state.unresolved += 1
-    sentiment = triage.get("sentiment", "neutral")
-    if sentiment in {"negative", "frustrated", "sarcastic"} and not st.session_state.negative_since:
-        st.session_state.negative_since = datetime.now()
-    timed_out = bool(st.session_state.negative_since and datetime.now() - st.session_state.negative_since >= timedelta(minutes=15))
-    handoff = triage.get("needs_human", False) or st.session_state.unresolved >= 5 or timed_out
+    language = selected_language if selected_language != "Auto-detect" else triage.get("language", "English")
+    language = "Hindi" if language == "Hinglish" else language
+    if selected_language == "Auto-detect" and triage.get("language_confidence", 1) < config["language_confidence_threshold"]:
+        language = st.session_state.last_language
+    st.session_state.last_language = language
     sources = []
-    if handoff:
-        reason = triage.get("reason") or ("Repeated unresolved messages" if st.session_state.unresolved >= 5 else "Complaint unresolved for 15 minutes")
-        reply = f"A human support agent should review this issue. Reason: {reason}. Call {SUPPORT_PHONE}, or select Request human support to prepare a ticket."
+    handoff = False
+    if is_resolved_text(question):
+        st.session_state.unresolved = 0
+        st.session_state.negative_since = None
+        st.session_state.timeout_offered = False
+        reply = "Thank you for confirming that your issue is resolved."
     else:
-        try:
-            with st.spinner("Finding relevant policies…"):
-                sources = search_policies(contextualize_question(question, previous))
-                reply = generate_answer(question, sources, response_language=triage.get("language", "English"))
-        except Exception:
-            reply = "The policy service could not complete this request. Please try again."
-    st.session_state.messages.extend([{"role": "user", "content": question}, {"role": "assistant", "content": reply, "sources": sources, "contact_number": SUPPORT_PHONE if handoff else None, "offer_handoff": handoff, "issue": question if handoff else ""}])
+        st.session_state.unresolved += 1
+        if triage["sentiment"] in {"negative", "frustrated", "sarcastic"} and not st.session_state.negative_since:
+            st.session_state.negative_since = datetime.now().isoformat()
+        handoff = triage["needs_human"] or st.session_state.unresolved >= 5 or st.session_state.timeout_offered
+        if handoff:
+            reason = triage.get("reason") or "Repeated unresolved messages"
+            reply = handoff_text(reason, language) + f" {PHONE}"
+        else:
+            try:
+                with st.spinner("Finding relevant policies…"):
+                    sources = search_policies(contextualize_question(question, previous))
+                    if sources:
+                        source = sources[0]
+                        reply = localized_policy(source, language) + f" ({source['policy_id']} · {source.get('section', 'Policy')})"
+                    else:
+                        reply = generate_answer(question, [], response_language="English")
+            except Exception:
+                reply = "The policy service could not complete this request. Please try again."
+    st.session_state.messages.extend([{"role": "user", "content": question}, {"role": "assistant", "content": reply, "sources": sources, "contact_number": PHONE if handoff else None, "offer_handoff": handoff, "issue": question if handoff else ""}])
+    persist()
     st.rerun()
 if st.session_state.messages:
     st.caption(f"Unresolved chat messages: {st.session_state.unresolved}")
@@ -99,19 +156,21 @@ if st.session_state.messages:
         if st.button("My issue is resolved", use_container_width=True):
             st.session_state.unresolved = 0
             st.session_state.negative_since = None
-            st.session_state.handoff_issue = ""
+            st.session_state.timeout_offered = False
             st.session_state.form_open = False
             for message in st.session_state.messages:
                 message["offer_handoff"] = False
+            persist()
             st.rerun()
     with right:
         if st.button("My issue is not resolved yet", use_container_width=True):
             issue = next((m["content"] for m in reversed(st.session_state.messages) if m["role"] == "user"), "")
-            st.session_state.messages.append({"role": "assistant", "content": f"Call support at {SUPPORT_PHONE}, or request human support.", "contact_number": SUPPORT_PHONE, "offer_handoff": True, "issue": issue})
+            st.session_state.messages.append({"role": "assistant", "content": "Call support or request human support.", "contact_number": PHONE, "offer_handoff": True, "issue": issue})
+            persist()
             st.rerun()
 if st.session_state.form_open:
     st.subheader("Request human support")
-    st.caption("Use fictional details. Attachments and tickets stay in this session.")
+    st.caption("Use fictional details for this demonstration.")
     with st.form("handoff"):
         name = st.text_input("Customer name *")
         contact = st.text_input("Contact phone or email *")
@@ -140,12 +199,11 @@ if st.session_state.form_open:
                 except AttachmentError as error:
                     st.error(str(error))
                     st.stop()
-            sentiment = analyze_message(issue).get("sentiment", "neutral")
-            priority, points, _ = calculate_priority(severity, urgency, impact, waiting, sentiment)
+            priority, points, _ = calculate_priority(severity, urgency, impact, waiting, analyze_message(issue)["sentiment"])
             due = calculate_due_time(priority, business_now())
-            ticket_id = len(st.session_state.tickets) + 1
-            st.session_state.tickets.append({"id": ticket_id, "name": name, "contact": contact, "order": order, "product": product, "issue": mask_sensitive_data(issue), "evidence": mask_sensitive_data(evidence), "priority": priority, "score": points, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
+            tid = len(st.session_state.tickets) + 1
+            st.session_state.tickets.append({"id": tid, "order": order, "issue": mask_sensitive_data(issue), "priority": priority, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
             st.session_state.form_open = False
-            st.session_state.handoff_issue = ""
-            st.session_state.messages.append({"role": "assistant", "content": f"Demo ticket #{ticket_id} created. Priority: {priority}."})
+            st.session_state.messages.append({"role": "assistant", "content": f"Demo ticket #{tid} created. Priority: {priority}."})
+            persist()
             st.rerun()
