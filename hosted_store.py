@@ -101,3 +101,23 @@ def save_session(session_id, content, updated):
 def delete_session(session_id):
     with _connection() as connection:
         connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
+
+
+def queue_ticket(session_id, ticket):
+    source_key = f"{session_id}:{ticket['id']}"
+    summary = {key: ticket.get(key) for key in ("priority", "status", "due", "created_at", "agent")}
+    with _connection() as connection:
+        connection.execute("INSERT OR IGNORE INTO inbox (source_key, content) VALUES (?, ?)", (source_key, json.dumps(summary)))
+        row = connection.execute("SELECT id FROM inbox WHERE source_key = ?", (source_key,)).fetchone()
+    return row[0]
+
+
+def inbox_tickets():
+    with _connection() as connection:
+        rows = connection.execute("SELECT id, content FROM inbox ORDER BY id DESC").fetchall()
+    return [dict(json.loads(content), id=ticket_id) for ticket_id, content in rows]
+
+
+def update_inbox_ticket(ticket):
+    with _connection() as connection:
+        connection.execute("UPDATE inbox SET content = ? WHERE id = ?", (json.dumps(ticket), ticket["id"]))
