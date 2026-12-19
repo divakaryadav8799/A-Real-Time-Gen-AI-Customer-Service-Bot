@@ -207,3 +207,10 @@ if st.session_state.form_open:
             st.session_state.messages.append({"role": "assistant", "content": f"Demo ticket #{tid} created. Priority: {priority}."})
             persist()
             st.rerun()
+
+from hosted_workspace import render_workspace, ticket_assignment
+for ticket in st.session_state.tickets:
+    if "agent" not in ticket:
+        ticket["agent"] = ticket_assignment(ticket["issue"], ticket["priority"], st.session_state.tickets)
+        ticket["created_at"] = business_now().isoformat()
+render_workspace(persist)
