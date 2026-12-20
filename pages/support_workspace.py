@@ -1,4 +1,5 @@
 """Shared workflow summary for the hosted demonstration."""
+import base64
 import streamlit as st
 from streamlit_autorefresh import st_autorefresh
 from hosted_store import inbox_tickets, update_inbox_ticket
@@ -24,6 +25,8 @@ ticket = by_id[selected]
 st.subheader("Request details")
 for label, key in (("Customer", "customer"), ("Contact", "contact"), ("Order", "order"), ("Product", "product"), ("Issue", "issue"), ("Evidence", "evidence"), ("Created", "created_at")):
     st.text(f"{label}: {ticket.get(key) or 'Not provided'}")
+if ticket.get("preview"):
+    st.image(base64.b64decode(ticket["preview"]), caption="Redacted attachment preview")
 st.write("Assigned:", ticket.get("agent") or "Unassigned")
 st.write("Priority:", ticket.get("priority") or "Normal")
 st.write("Status:", ticket.get("status") or "Open")
