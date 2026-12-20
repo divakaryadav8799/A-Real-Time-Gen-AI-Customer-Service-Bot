@@ -7,6 +7,7 @@ if st.query_params.get("view") == "workspace":
 
 import streamlit as st
 from datetime import datetime, timedelta
+import base64
 from uuid import UUID, uuid4
 from streamlit_autorefresh import st_autorefresh
 from hosted_language import LANGUAGES, localized_policy, handoff_text
@@ -231,3 +232,5 @@ with st.sidebar:
                         st.text(f"{label}: {current.get(key) or 'Not provided'}")
                     if current.get("evidence"):
                         st.text(f"Evidence: {current['evidence']}")
+                    if current.get("preview"):
+                        st.image(base64.b64decode(current["preview"]), caption="Redacted attachment preview")

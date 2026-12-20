@@ -53,6 +53,8 @@ def queue_ticket(session_id, ticket):
     source_key = f"{session_id}:{ticket['id']}"
     summary = {key: ticket.get(key) for key in ("priority", "status", "due", "created_at", "agent", "customer", "order", "product", "issue", "evidence")}
     summary["contact"] = display_contact(ticket.get("contact"))
+    preview = ticket.get("preview")
+    summary["preview"] = base64.b64encode(preview).decode("ascii") if preview else None
     with _connection() as connection:
         connection.execute("INSERT OR IGNORE INTO inbox (source_key, content) VALUES (?, ?)", (source_key, json.dumps(summary)))
         row = connection.execute("SELECT id FROM inbox WHERE source_key = ?", (source_key,)).fetchone()
@@ -65,9 +67,14 @@ def refresh_ticket_details(session_id, ticket):
     with _connection() as connection:
         row = connection.execute("SELECT content FROM inbox WHERE id = ?", (ticket_id,)).fetchone()
         current = json.loads(row[0])
-        for key in ("customer", "contact", "order", "product", "issue", "evidence"):
+        for key in ("customer", "contact", "order", "product", "issue", "evidence", "preview"):
             if not current.get(key) and ticket.get(key):
-                current[key] = display_contact(ticket[key]) if key == "contact" else ticket[key]
+                if key == "contact":
+                    current[key] = display_contact(ticket[key])
+                elif key == "preview":
+                    current[key] = base64.b64encode(ticket[key]).decode("ascii")
+                else:
+                    current[key] = ticket[key]
         connection.execute("UPDATE inbox SET content = ? WHERE id = ?", (json.dumps(current), ticket_id))
     return ticket_id, current
 
