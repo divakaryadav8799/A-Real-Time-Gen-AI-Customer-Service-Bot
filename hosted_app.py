@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from uuid import UUID, uuid4
 from streamlit_autorefresh import st_autorefresh
 from hosted_language import LANGUAGES, localized_policy, handoff_text
-from hosted_store import load_session, save_session, delete_session, queue_ticket
+from hosted_store import load_session, save_session, delete_session, queue_ticket, refresh_ticket_details
 from hosted_workspace import ticket_assignment
 from session_helper import load_chat_config, session_phase, build_conversation_summary
 from triage_helper import analyze_message, mask_sensitive_data, is_resolved_text
@@ -197,15 +197,11 @@ if st.session_state.form_open:
             priority, points, _ = calculate_priority(severity, urgency, impact, waiting, analyze_message(issue)["sentiment"])
             due = calculate_due_time(priority, business_now())
             tid = len(st.session_state.tickets) + 1
-            st.session_state.tickets.append({"id": tid, "order": order, "issue": mask_sensitive_data(issue), "priority": priority, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
+            st.session_state.tickets.append({"id": tid, "customer": name.strip(), "contact": contact.strip(), "order": order.strip(), "product": product.strip(), "evidence": mask_sensitive_data(evidence.strip()), "issue": mask_sensitive_data(issue), "priority": priority, "due": str(due), "status": "Open", "preview": analysis.get("preview_bytes") if analysis else None, "ocr": analysis.get("masked_text", "") if analysis else ""})
             st.session_state.form_open = False
             ticket = st.session_state.tickets[-1]
             ticket["created_at"] = business_now().isoformat()
             ticket["agent"] = ticket_assignment(ticket["issue"], priority, st.session_state.tickets[:-1])
-            ticket["customer"] = name.strip()
-            ticket["contact"] = contact.strip()
-            ticket["product"] = product.strip()
-            ticket["evidence"] = mask_sensitive_data(evidence.strip())
             inbox_id = queue_ticket(sid, ticket)
             st.session_state.messages.append({"role": "assistant", "content": f"Support request #{inbox_id} created. Priority: {priority}."})
             persist()

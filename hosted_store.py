@@ -9,21 +9,25 @@ from pathlib import Path
 
 STORE = Path(tempfile.gettempdir()) / "customer_support_hosted.sqlite3"
 
+
 def _connection():
     connection = sqlite3.connect(STORE, timeout=15)
     connection.execute("CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, updated TEXT, content TEXT)")
     connection.execute("CREATE TABLE IF NOT EXISTS inbox (id INTEGER PRIMARY KEY AUTOINCREMENT, source_key TEXT UNIQUE NOT NULL, content TEXT NOT NULL)")
     return connection
 
+
 def _encode(value):
     if isinstance(value, bytes):
         return {"__bytes__": base64.b64encode(value).decode("ascii")}
     raise TypeError("Unsupported session value")
 
+
 def _decode(value):
     if set(value) == {"__bytes__"}:
         return base64.b64decode(value["__bytes__"])
     return value
+
 
 def load_session(session_id, hours=24):
     with _connection() as connection:
@@ -34,20 +38,16 @@ def load_session(session_id, hours=24):
         return None
     return datetime.fromisoformat(row[0]), json.loads(row[1], object_hook=_decode)
 
+
 def save_session(session_id, content, updated):
     with _connection() as connection:
         connection.execute("INSERT OR REPLACE INTO sessions (id, updated, content) VALUES (?, ?, ?)", (session_id, updated.isoformat(), json.dumps(content, default=_encode)))
+
 
 def delete_session(session_id):
     with _connection() as connection:
         connection.execute("DELETE FROM sessions WHERE id = ?", (session_id,))
 
-def display_contact(value):
-    value = str(value or "").strip()
-    if "@" in value:
-        return value[:1] + "***@" + value.rsplit("@", 1)[-1]
-    digits = re.sub(r"D", "", value)
-    return "***" + digits[-4:] if digits else "Not provided"
 
 def queue_ticket(session_id, ticket):
     source_key = f"{session_id}:{ticket['id']}"
@@ -58,7 +58,9 @@ def queue_ticket(session_id, ticket):
         row = connection.execute("SELECT id FROM inbox WHERE source_key = ?", (source_key,)).fetchone()
     return row[0]
 
+
 def refresh_ticket_details(session_id, ticket):
+    """Fill missing display fields on an existing request, preserving its status."""
     ticket_id = queue_ticket(session_id, ticket)
     with _connection() as connection:
         row = connection.execute("SELECT content FROM inbox WHERE id = ?", (ticket_id,)).fetchone()
@@ -69,10 +71,21 @@ def refresh_ticket_details(session_id, ticket):
         connection.execute("UPDATE inbox SET content = ? WHERE id = ?", (json.dumps(current), ticket_id))
     return ticket_id, current
 
+
+def display_contact(value):
+    """Show only a partial contact value in the shared demo workspace."""
+    value = str(value or "").strip()
+    if "@" in value:
+        return value[:1] + "***@" + value.rsplit("@", 1)[-1]
+    digits = re.sub(r"\D", "", value)
+    return "***" + digits[-4:] if digits else "Not provided"
+
+
 def inbox_tickets():
     with _connection() as connection:
         rows = connection.execute("SELECT id, content FROM inbox ORDER BY id DESC").fetchall()
     return [dict(json.loads(content), id=ticket_id) for ticket_id, content in rows]
+
 
 def update_inbox_ticket(ticket):
     with _connection() as connection:
