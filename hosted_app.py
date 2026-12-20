@@ -202,6 +202,10 @@ if st.session_state.form_open:
             ticket = st.session_state.tickets[-1]
             ticket["created_at"] = business_now().isoformat()
             ticket["agent"] = ticket_assignment(ticket["issue"], priority, st.session_state.tickets[:-1])
+            ticket["customer"] = name.strip()
+            ticket["contact"] = contact.strip()
+            ticket["product"] = product.strip()
+            ticket["evidence"] = mask_sensitive_data(evidence.strip())
             inbox_id = queue_ticket(sid, ticket)
             st.session_state.messages.append({"role": "assistant", "content": f"Support request #{inbox_id} created. Priority: {priority}."})
             persist()
@@ -220,11 +224,14 @@ with st.sidebar:
         if not st.session_state.tickets:
             st.caption("No support requests in this chat yet.")
         else:
-            from hosted_store import inbox_tickets
-            summaries = {item["id"]: item for item in inbox_tickets()}
             for ticket in reversed(st.session_state.tickets):
-                inbox_id = queue_ticket(sid, ticket)
-                current = summaries.get(inbox_id, ticket)
-                st.markdown(f"**#{inbox_id} · {current.get('priority', 'Normal')} · {current.get('status', 'Open')}**")
-                st.caption(f"Due: {current.get('due') or 'Not calculated'}")
-                st.write(ticket.get("issue", ""))
+                inbox_id, current = refresh_ticket_details(sid, ticket)
+                with st.container(border=True):
+                    st.markdown(f"**#{inbox_id} · {current.get('priority', 'Normal')} · {current.get('status', 'Open')}**")
+                    for label, key in (("Customer", "customer"), ("Contact", "contact"),
+                                       ("Order", "order"), ("Product", "product"),
+                                       ("Issue", "issue"), ("Assigned", "agent"),
+                                       ("Created", "created_at"), ("Due", "due")):
+                        st.text(f"{label}: {current.get(key) or 'Not provided'}")
+                    if current.get("evidence"):
+                        st.text(f"Evidence: {current['evidence']}")
