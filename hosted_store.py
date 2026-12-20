@@ -67,8 +67,8 @@ def refresh_ticket_details(session_id, ticket):
     with _connection() as connection:
         row = connection.execute("SELECT content FROM inbox WHERE id = ?", (ticket_id,)).fetchone()
         current = json.loads(row[0])
-        for key in ("customer", "contact", "order", "product", "issue", "evidence", "preview"):
-            if not current.get(key) and ticket.get(key):
+        for key in ("customer", "contact", "order", "product", "issue", "evidence", "preview", "created_at", "agent", "due", "priority"):
+            if current.get(key) in (None, "", "Not provided", "Unassigned", "Not calculated") and ticket.get(key):
                 if key == "contact":
                     current[key] = display_contact(ticket[key])
                 elif key == "preview":
@@ -84,7 +84,7 @@ def display_contact(value):
     value = str(value or "").strip()
     if "@" in value:
         return value[:1] + "***@" + value.rsplit("@", 1)[-1]
-    digits = re.sub(r"\D", "", value)
+    digits = re.sub("[^0-9]", "", value)
     return "***" + digits[-4:] if digits else "Not provided"
 
 
@@ -97,12 +97,11 @@ def inbox_tickets():
         }
 
     tickets = []
-    detail_keys = ("customer", "contact", "order", "product", "issue", "evidence", "preview")
+    detail_keys = ("customer", "contact", "order", "product", "issue", "evidence", "preview", "created_at", "agent", "due", "priority")
     for ticket_id, source_key, content in rows:
         summary = dict(json.loads(content), id=ticket_id)
         session_id, _, request_id = source_key.rpartition(":")
-        # Older inbox rows may not have detail fields; recover them from the
-        # corresponding saved chat ticket when that session is still available.
+        # Recover display fields from a saved chat ticket when the inbox row is incomplete.
         if session_id in sessions:
             saved_tickets = sessions[session_id].get("tickets", [])
             for saved_ticket in saved_tickets:
@@ -110,7 +109,7 @@ def inbox_tickets():
                     continue
                 for key in detail_keys:
                     value = saved_ticket.get(key)
-                    if value and not summary.get(key):
+                    if value and summary.get(key) in (None, "", "Not provided", "Unassigned", "Not calculated"):
                         if key == "contact":
                             value = display_contact(value)
                         elif key == "preview":
