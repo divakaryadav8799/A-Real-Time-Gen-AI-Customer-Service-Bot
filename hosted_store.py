@@ -90,8 +90,35 @@ def display_contact(value):
 
 def inbox_tickets():
     with _connection() as connection:
-        rows = connection.execute("SELECT id, content FROM inbox ORDER BY id DESC").fetchall()
-    return [dict(json.loads(content), id=ticket_id) for ticket_id, content in rows]
+        rows = connection.execute("SELECT id, source_key, content FROM inbox ORDER BY id DESC").fetchall()
+        sessions = {
+            session_id: json.loads(content, object_hook=_decode)
+            for session_id, content in connection.execute("SELECT id, content FROM sessions")
+        }
+
+    tickets = []
+    detail_keys = ("customer", "contact", "order", "product", "issue", "evidence", "preview")
+    for ticket_id, source_key, content in rows:
+        summary = dict(json.loads(content), id=ticket_id)
+        session_id, _, request_id = source_key.rpartition(":")
+        # Older inbox rows may not have detail fields; recover them from the
+        # corresponding saved chat ticket when that session is still available.
+        if session_id in sessions:
+            saved_tickets = sessions[session_id].get("tickets", [])
+            for saved_ticket in saved_tickets:
+                if str(saved_ticket.get("id")) != request_id:
+                    continue
+                for key in detail_keys:
+                    value = saved_ticket.get(key)
+                    if value and not summary.get(key):
+                        if key == "contact":
+                            value = display_contact(value)
+                        elif key == "preview":
+                            value = base64.b64encode(value).decode("ascii")
+                        summary[key] = value
+                break
+        tickets.append(summary)
+    return tickets
 
 
 def update_inbox_ticket(ticket):
